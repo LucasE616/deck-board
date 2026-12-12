@@ -6,7 +6,11 @@
 #   <id> text <b64>            -> digita o texto
 #   <id> open <b64> [<b64>]    -> abre programa, arquivo, pasta ou link (com argumentos opcionais)
 #   <id> monitoroff            -> desliga a tela
+#   <id> move <dx> <dy>        -> move o mouse (relativo)
+#   <id> button <left|right|middle> <down|up|click|double>
+#   <id> wheel <v|h> <delta>   -> rola (120 = um dente da roda)
 #   <id> ping                  -> só responde ok
+# Com id 0 o comando não tem resposta (usado pelo touchpad, que manda dezenas por segundo).
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
@@ -88,6 +92,55 @@ public static class DeckNative {
         // HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, 2 = desligar
         PostMessage((IntPtr)0xFFFF, 0x0112, (IntPtr)0xF170, (IntPtr)2);
     }
+
+    // ---------- mouse ----------
+    const uint INPUT_MOUSE = 0;
+    const uint MOUSEEVENTF_MOVE = 0x0001;
+    const uint MOUSEEVENTF_WHEEL = 0x0800;
+    const uint MOUSEEVENTF_HWHEEL = 0x1000;
+
+    static INPUT Mouse(int dx, int dy, uint flags, int data) {
+        INPUT i = new INPUT();
+        i.type = INPUT_MOUSE;
+        i.u.mi.dx = dx;
+        i.u.mi.dy = dy;
+        i.u.mi.mouseData = unchecked((uint)data);
+        i.u.mi.dwFlags = flags;
+        return i;
+    }
+
+    static uint ButtonFlag(string button, bool down) {
+        switch (button) {
+            case "right": return down ? 0x0008u : 0x0010u;
+            case "middle": return down ? 0x0020u : 0x0040u;
+            default: return down ? 0x0002u : 0x0004u; // esquerdo
+        }
+    }
+
+    /// Move o cursor relativo à posição atual (a aceleração do Windows também se aplica).
+    public static void Move(int dx, int dy) {
+        List<INPUT> list = new List<INPUT>();
+        list.Add(Mouse(dx, dy, MOUSEEVENTF_MOVE, 0));
+        Send(list);
+    }
+
+    /// action: down, up, click ou double
+    public static void Button(string button, string action) {
+        List<INPUT> list = new List<INPUT>();
+        int times = action == "double" ? 2 : 1;
+        for (int n = 0; n < times; n++) {
+            if (action != "up") list.Add(Mouse(0, 0, ButtonFlag(button, true), 0));
+            if (action != "down") list.Add(Mouse(0, 0, ButtonFlag(button, false), 0));
+        }
+        Send(list);
+    }
+
+    /// Rolagem: 120 = um "dente" da roda. Positivo = para cima (vertical) ou para a direita (horizontal).
+    public static void Wheel(int delta, bool horizontal) {
+        List<INPUT> list = new List<INPUT>();
+        list.Add(Mouse(0, 0, horizontal ? MOUSEEVENTF_HWHEEL : MOUSEEVENTF_WHEEL, delta));
+        Send(list);
+    }
 }
 '@
 
@@ -118,14 +171,18 @@ while ($null -ne ($line = $stdin.ReadLine())) {
                 else { Start-Process -FilePath $target }
             }
             'monitoroff' { [DeckNative]::MonitorOff() }
+            'move' { [DeckNative]::Move([int]$parts[2], [int]$parts[3]) }
+            'button' { [DeckNative]::Button($parts[2], $parts[3]) }
+            'wheel' { [DeckNative]::Wheel([int]$parts[3], $parts[2] -eq 'h') }
             'ping' { }
             default { throw "Operação desconhecida: $op" }
         }
-        [Console]::Out.WriteLine("$id ok")
+        # id 0 = comando rápido do touchpad: não precisa de resposta
+        if ($id -ne '0') { [Console]::Out.WriteLine("$id ok") }
     }
     catch {
         $msg = ($_.Exception.Message -replace '\r?\n', ' ')
-        [Console]::Out.WriteLine("$id err $msg")
+        if ($id -ne '0') { [Console]::Out.WriteLine("$id err $msg") }
     }
-    [Console]::Out.Flush()
+    if ($id -ne '0') { [Console]::Out.Flush() }
 }

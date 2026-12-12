@@ -64,6 +64,27 @@ Como app, o Deck Board:
 - No editor, **▶ Testar** executa sem salvar.
 - **⛶** deixa em tela cheia (Android).
 
+## Touchpad (controlar o mouse)
+
+Toque no ícone de touchpad no topo e o celular vira um trackpad do notebook:
+
+| Gesto | O que faz |
+|---|---|
+| 1 dedo | move o cursor (devagar = preciso, rápido = atravessa a tela) |
+| toque | clique; dois toques rápidos = clique duplo |
+| toque com 2 dedos | botão direito |
+| toque com 3 dedos | botão do meio |
+| 2 dedos deslizando | rola (vertical e horizontal) |
+| faixa ↕ da direita | rola com 1 dedo |
+| segurar parado ~0,5 s e mover | arrasta (o celular vibra quando começa) |
+
+Embaixo ficam os botões **esquerdo / meio / direito**: segure um deles e mova com outro dedo para arrastar.
+**⌨ teclado** abre um campo para digitar no notebook (enviar vazio = Enter) e teclas rápidas
+(esc, tab, ⌫, setas, copiar, colar, alt+tab). Velocidade e rolagem natural ficam salvas no celular.
+
+O touchpad usa uma conexão em tempo real (WebSocket em `/ws`) com a mesma senha de pareamento.
+Se a conexão cair no meio de um arraste, o notebook solta o botão do mouse sozinho.
+
 ## Abrir sozinho com o Windows
 
 ```powershell
@@ -119,12 +140,14 @@ iniciar.bat                 inicia o servidor (com janela e QR code)
 server/index.js             servidor HTTP (3210) e HTTPS (3211), pareamento e API
 server/certs.js             certificado local restrito à rede local (para o PWA)
 server/actions.js           executa as ações
-server/helper.ps1           ajudante do Windows (teclas, texto, abrir programas) que fica aberto para responder rápido
+server/touchpad.js          touchpad: WebSocket que move o mouse
+server/helper.ps1           ajudante do Windows (teclas, texto, mouse, abrir programas) que fica aberto para responder rápido
 server/keys.js              nomes de teclas -> códigos do Windows
 server/default-config.json  botões padrão
 public/                     app do celular (HTML/CSS/JS, sem build)
 public/theme.js             tema claro/escuro/sistema (identidade do lucasemanuel.com.br)
 public/fonts/               JetBrains Mono (licença SIL OFL, em OFL.txt)
+public/touchpad.js          gestos do touchpad no celular
 public/sw.js                service worker (abre offline, na hora)
 public/instalar.html        passo a passo para instalar o certificado e o app
 scripts/                    abrir junto com o Windows; gerar-icones.mjs refaz os ícones PNG

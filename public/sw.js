@@ -1,11 +1,12 @@
 // Service worker do Deck Board: guarda a interface no celular para o app abrir na hora,
 // mesmo com o notebook desligado. Os comandos (/api/) sempre vão direto para o notebook.
-const CACHE = 'deck-board-v3';
+const CACHE = 'deck-board-v4';
 const SHELL = [
   '/',
   '/style.css',
   '/theme.js',
   '/app.js',
+  '/touchpad.js',
   '/instalar.html',
   '/manifest.webmanifest',
   '/icon.svg',
@@ -33,7 +34,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname === '/health' || url.pathname === '/pair'
+  if (url.pathname.startsWith('/api/') || url.pathname === '/ws' || url.pathname === '/health' || url.pathname === '/pair'
     || url.pathname.endsWith('.crt') || url.pathname === '/info.json') return;
 
   // Interface: responde do cache na hora e atualiza em segundo plano (stale-while-revalidate).

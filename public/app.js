@@ -1,4 +1,5 @@
 // Deck Board — app do celular.
+import { createTouchpad } from './touchpad.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -18,6 +19,7 @@ const state = {
   editing: false,
   edit: null, // { pageIdx, btnIdx } — btnIdx = -1 para botão novo
   online: false,
+  view: localStorage.getItem('deck-view') === 'touchpad' ? 'touchpad' : 'deck',
 };
 
 // ---------- API ----------
@@ -63,6 +65,7 @@ const vibrate = (ms) => { try { navigator.vibrate?.(ms); } catch {} };
 // ---------- pareamento ----------
 
 function showLogin(message = '') {
+  touchpad.show(false);
   $('#app').hidden = true;
   $('#login').hidden = false;
   $('#login-error').textContent = message;
@@ -129,6 +132,17 @@ function render() {
   state.page = Math.max(0, Math.min(state.page, pages.length - 1));
   localStorage.setItem('deck-page', state.page);
 
+  const padMode = state.view === 'touchpad';
+  if (padMode) state.editing = false;
+  localStorage.setItem('deck-view', state.view);
+  $('#touchpad').hidden = !padMode;
+  $('#grid').hidden = padMode;
+  $('#dots').hidden = padMode;
+  $('#btn-edit').hidden = padMode;
+  $('#btn-touchpad').classList.toggle('active', padMode);
+  $('#btn-touchpad').setAttribute('aria-pressed', String(padMode));
+  touchpad.show(padMode && !$('#app').hidden);
+
   document.documentElement.style.setProperty('--cols', columns());
   $('#grid').classList.toggle('dense', columns() > 4);
   document.body.classList.toggle('editing', state.editing);
@@ -140,9 +154,9 @@ function render() {
   const tabs = $('#tabs');
   tabs.replaceChildren(...pages.map((p, i) => {
     const t = document.createElement('button');
-    t.className = 'tab' + (i === state.page ? ' active' : '');
+    t.className = 'tab' + (i === state.page && !padMode ? ' active' : '');
     t.textContent = p.name;
-    t.onclick = () => { state.page = i; render(); };
+    t.onclick = () => { state.page = i; state.view = 'deck'; render(); };
     return t;
   }));
   tabs.children[state.page]?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -276,6 +290,12 @@ $('#grid').addEventListener('touchend', (e) => {
 addEventListener('resize', () => state.config && render());
 
 $('#btn-edit').onclick = () => { state.editing = !state.editing; render(); };
+
+const touchpad = createTouchpad({ getToken: () => state.token, toast, vibrate });
+$('#btn-touchpad').onclick = () => {
+  state.view = state.view === 'touchpad' ? 'deck' : 'touchpad';
+  render();
+};
 
 // Menu de tema: Claro / Escuro / Sistema (mesmo comportamento do lucasemanuel.com.br)
 const themeMenu = $('#theme-menu');

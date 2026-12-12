@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { executeAction, helper } from './actions.js';
 import { LocalCerts, isPrivateIPv4 } from './certs.js';
+import { attachTouchpad } from './touchpad.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -318,6 +319,8 @@ const tls = currentCert();
 const secureServer = https.createServer({ key: tls.key, cert: tls.cert }, handler);
 secureServer.on('error', onListenError(HTTPS_PORT));
 secureServer.on('tlsClientError', () => {}); // celular sem o certificado instalado: normal, ignora
+
+attachTouchpad([server, secureServer], { tokenOk, isBlocked, registerFailure });
 
 // Se o IP do notebook mudar (outra rede Wi-Fi), gera um certificado novo sem reiniciar.
 setInterval(() => {

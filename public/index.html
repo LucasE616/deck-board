@@ -45,6 +45,9 @@
         <button id="btn-install" class="icon-btn install" title="Instalar como app" aria-label="Instalar como app" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
         </button>
+        <button id="btn-touchpad" class="icon-btn" title="Touchpad" aria-label="Touchpad" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 15h17M12 15v5"/></svg>
+        </button>
         <div class="theme-switch">
           <button id="btn-theme" class="icon-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" aria-label="Tema">
             <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -91,6 +94,51 @@
 
     <main id="grid" class="grid"></main>
     <div id="dots" class="dots"></div>
+
+    <!-- Touchpad -->
+    <section id="touchpad" class="touchpad" hidden>
+      <div id="pad" class="pad" aria-label="Área do touchpad">
+        <p class="pad-hint">
+          <span>1 dedo</span> mover · <span>toque</span> clicar<br>
+          <span>2 dedos</span> rolar · <span>toque com 2</span> botão direito<br>
+          <span>segure</span> e arraste para arrastar
+        </p>
+        <span id="pad-state" class="pad-state">conectando…</span>
+        <div class="pad-scroll" aria-hidden="true"></div>
+      </div>
+
+      <div class="pad-buttons">
+        <button data-mouse="left">esquerdo</button>
+        <button data-mouse="middle" class="mid" aria-label="botão do meio">•</button>
+        <button data-mouse="right">direito</button>
+      </div>
+
+      <div class="pad-tools">
+        <button id="pad-kbd" class="chip" aria-expanded="false">⌨ teclado</button>
+        <label class="chip">velocidade <input type="range" id="pad-speed" min="0.5" max="3" step="0.1"></label>
+        <label class="chip"><input type="checkbox" id="pad-natural"> rolagem natural</label>
+      </div>
+
+      <div id="pad-keyboard" class="pad-keyboard" hidden>
+        <form id="pad-text-form" class="pad-text">
+          <input id="pad-text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="digite aqui e envie">
+          <button class="btn primary" type="submit">enviar</button>
+        </form>
+        <div class="chips" id="pad-keys">
+          <button type="button" data-key="esc">esc</button>
+          <button type="button" data-key="tab">tab</button>
+          <button type="button" data-key="backspace" data-repeat>⌫</button>
+          <button type="button" data-key="enter">enter</button>
+          <button type="button" data-key="left" data-repeat>←</button>
+          <button type="button" data-key="up" data-repeat>↑</button>
+          <button type="button" data-key="down" data-repeat>↓</button>
+          <button type="button" data-key="right" data-repeat>→</button>
+          <button type="button" data-key="ctrl+c">copiar</button>
+          <button type="button" data-key="ctrl+v">colar</button>
+          <button type="button" data-key="alt+tab">alt+tab</button>
+        </div>
+      </div>
+    </section>
   </section>
 
   <!-- Editor de botão -->

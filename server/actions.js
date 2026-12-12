@@ -66,6 +66,18 @@ class WindowsHelper {
     });
   }
 
+  /** Envia sem esperar resposta (mouse do touchpad: dezenas de comandos por segundo). */
+  fire(op, ...args) {
+    if (!this.proc) { this.start().catch(() => {}); return false; }
+    this.proc.stdin.write(['0', op, ...args].join(' ') + '\n');
+    return true;
+  }
+
+  /** Quantos bytes ainda estão na fila para o ajudante (para não acumular atraso). */
+  get backlog() {
+    return this.proc ? this.proc.stdin.writableLength : 0;
+  }
+
   stop() {
     if (this.proc) this.proc.kill();
   }
