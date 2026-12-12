@@ -7,13 +7,20 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'icons');
-const BG = [0x0f, 0x11, 0x17];
+// Cores do lucasemanuel.com.br: fundo #08070b, teclas #1a1920 com borda #25242c, destaque âmbar #ffbb00.
+const BG = [0x08, 0x07, 0x0b];
+const KEY = { face: [0x1a, 0x19, 0x20], edge: [0x2e, 0x2d, 0x37], depth: [0x25, 0x24, 0x2c] };
+const ACCENT = { face: [0xff, 0xbb, 0x00], edge: [0xff, 0xcc, 0x40], depth: [0xa6, 0x7a, 0x00] };
 const TILES = [
-  { x: 96, y: 96, c: [0x7c, 0x3a, 0xed] },
-  { x: 272, y: 96, c: [0x25, 0x63, 0xeb] },
-  { x: 96, y: 272, c: [0xdb, 0x27, 0x77] },
-  { x: 272, y: 272, c: [0xd9, 0x77, 0x06] },
+  { x: 96, y: 88, ...ACCENT },
+  { x: 272, y: 88, ...KEY },
+  { x: 96, y: 264, ...KEY },
+  { x: 272, y: 264, ...KEY },
 ];
+const SIZE = 144;
+const RADIUS = 30;
+const DEPTH = 14; // "altura" da tecla, como o kbd do site
+const LINE = 5;   // espessura da borda
 
 function inRoundRect(px, py, x, y, w, h, r) {
   if (px < x || py < y || px > x + w || py > y + h) return false;
@@ -28,7 +35,13 @@ function sample(x, y, { maskable, rounded }) {
   const k = maskable ? 0.8 : 1;
   const ux = 256 + (x - 256) / k;
   const uy = 256 + (y - 256) / k;
-  for (const t of TILES) if (inRoundRect(ux, uy, t.x, t.y, 144, 144, 32)) return [...t.c, 255];
+  for (const t of TILES) {
+    if (inRoundRect(ux, uy, t.x, t.y, SIZE, SIZE, RADIUS)) {
+      const inner = inRoundRect(ux, uy, t.x + LINE, t.y + LINE, SIZE - 2 * LINE, SIZE - 2 * LINE, RADIUS - LINE);
+      return [...(inner ? t.face : t.edge), 255];
+    }
+    if (inRoundRect(ux, uy, t.x, t.y + DEPTH, SIZE, SIZE, RADIUS)) return [...t.depth, 255];
+  }
   if (rounded && !inRoundRect(x, y, 0, 0, 512, 512, 112)) return [0, 0, 0, 0];
   return [...BG, 255];
 }

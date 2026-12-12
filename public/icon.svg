@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0f1117"/>
-  <g transform="translate(96 96)">
-    <rect x="0" y="0" width="144" height="144" rx="32" fill="#7c3aed"/>
-    <rect x="176" y="0" width="144" height="144" rx="32" fill="#2563eb"/>
-    <rect x="0" y="176" width="144" height="144" rx="32" fill="#db2777"/>
-    <rect x="176" y="176" width="144" height="144" rx="32" fill="#d97706"/>
+  <rect width="512" height="512" rx="112" fill="#08070b"/>
+  <g>
+    <rect x="96" y="102" width="144" height="144" rx="30" fill="#a67a00"/>
+    <rect x="98.5" y="90.5" width="139" height="139" rx="27.5" fill="#ffbb00" stroke="#ffcc40" stroke-width="5"/>
+    <rect x="272" y="102" width="144" height="144" rx="30" fill="#25242c"/>
+    <rect x="274.5" y="90.5" width="139" height="139" rx="27.5" fill="#1a1920" stroke="#2e2d37" stroke-width="5"/>
+    <rect x="96" y="278" width="144" height="144" rx="30" fill="#25242c"/>
+    <rect x="98.5" y="266.5" width="139" height="139" rx="27.5" fill="#1a1920" stroke="#2e2d37" stroke-width="5"/>
+    <rect x="272" y="278" width="144" height="144" rx="30" fill="#25242c"/>
+    <rect x="274.5" y="266.5" width="139" height="139" rx="27.5" fill="#1a1920" stroke="#2e2d37" stroke-width="5"/>
   </g>
 </svg>

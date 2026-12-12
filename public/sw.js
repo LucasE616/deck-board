@@ -1,9 +1,10 @@
 // Service worker do Deck Board: guarda a interface no celular para o app abrir na hora,
 // mesmo com o notebook desligado. Os comandos (/api/) sempre vão direto para o notebook.
-const CACHE = 'deck-board-v1';
+const CACHE = 'deck-board-v3';
 const SHELL = [
   '/',
   '/style.css',
+  '/theme.js',
   '/app.js',
   '/instalar.html',
   '/manifest.webmanifest',
@@ -12,6 +13,8 @@ const SHELL = [
   '/icons/icon-512.png',
   '/icons/maskable-512.png',
   '/icons/apple-touch-icon.png',
+  '/fonts/jetbrains-mono-latin.woff2',
+  '/fonts/jetbrains-mono-latin-ext.woff2',
 ];
 
 self.addEventListener('install', (event) => {

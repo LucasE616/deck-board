@@ -3,7 +3,10 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-const COLORS = ['#7c3aed', '#2563eb', '#0891b2', '#059669', '#65a30d', '#d97706', '#ea580c', '#dc2626', '#db2777', '#475569', '#1f2937'];
+// Paleta pensada para funcionar nos dois temas; as duas primeiras são os destaques do lucasemanuel.com.br.
+const COLORS = ['#ffbb00', '#a63a1e', '#ff8a3d', '#e5484d', '#ff6b9a', '#9b7bff', '#4c8dff', '#2bb3c0', '#3ecf8e', '#8f9ba8'];
+const MEDIA_KEYS = new Set(['playpause', 'play', 'next', 'nexttrack', 'prev', 'previous', 'prevtrack', 'stop', 'mediastop',
+  'volumeup', 'volup', 'volumedown', 'voldown', 'mute', 'volumemute']);
 const EMOJIS = ['⏯️', '⏭️', '⏮️', '🔊', '🔉', '🔇', '🎵', '🎧', '🎙️', '📷', '🖥️', '💻', '🌐', '📁', '📝', '📋', '✂️', '💾',
   '🔍', '⚙️', '🔒', '🌙', '⏻', '🚀', '⭐', '🔥', '💬', '📧', '📅', '🎮', '🎬', '📺', '🧮', '🗂️', '✅', '❌', '➕', '🔄'];
 const KEY_CHIPS = ['ctrl', 'shift', 'alt', 'win', 'enter', 'esc', 'tab', 'space', 'f5', 'playpause', 'next', 'prev', 'volumeup', 'volumedown', 'mute'];
@@ -127,6 +130,7 @@ function render() {
   localStorage.setItem('deck-page', state.page);
 
   document.documentElement.style.setProperty('--cols', columns());
+  $('#grid').classList.toggle('dense', columns() > 4);
   document.body.classList.toggle('editing', state.editing);
   $('#btn-edit').classList.toggle('active', state.editing);
   $('#edit-bar').hidden = !state.editing;
@@ -150,7 +154,7 @@ function render() {
   if (state.editing) {
     const add = document.createElement('button');
     add.className = 'key add';
-    add.innerHTML = '<span class="key-icon">＋</span><span class="key-label">Novo botão</span>';
+    add.innerHTML = '<span class="key-icon">+</span><span class="key-label">Novo botão</span>';
     add.onclick = () => openEditor(state.page, -1);
     keys.push(add);
   } else if (!keys.length) {
@@ -168,16 +172,25 @@ function render() {
   }));
 }
 
+/** Texto curto do atalho mostrado embaixo do nome (só para atalhos de teclado, não mídia). */
+function keyHint(action) {
+  if (!action || action.type !== 'hotkey' || !action.keys) return '';
+  const keys = String(action.keys).toLowerCase();
+  return MEDIA_KEYS.has(keys) ? '' : keys;
+}
+
 function fillKey(el, b) {
-  el.style.setProperty('--c', b.color || '#475569');
+  el.style.setProperty('--c', b.color || COLORS[0]);
   el.querySelector('.key-icon').textContent = b.icon || '';
   el.querySelector('.key-label').textContent = b.label || '';
+  const hint = el.querySelector('.key-hint');
+  if (hint) hint.textContent = keyHint(b.action);
 }
 
 function keyElement(b, index) {
   const el = document.createElement('button');
   el.className = 'key';
-  el.innerHTML = '<span class="key-icon"></span><span class="key-label"></span>';
+  el.innerHTML = '<span class="key-icon"></span><span class="key-label"></span><span class="key-hint"></span>';
   fillKey(el, b);
 
   let repeatTimer;
@@ -227,6 +240,8 @@ async function run(action, el) {
 function setOnline(on) {
   state.online = on;
   $('#status').classList.toggle('on', on);
+  $('#status').classList.toggle('off', !on);
+  $('#status-text').textContent = on ? 'conectado' : 'offline';
 }
 
 let pingTimer;
@@ -261,6 +276,33 @@ $('#grid').addEventListener('touchend', (e) => {
 addEventListener('resize', () => state.config && render());
 
 $('#btn-edit').onclick = () => { state.editing = !state.editing; render(); };
+
+// Menu de tema: Claro / Escuro / Sistema (mesmo comportamento do lucasemanuel.com.br)
+const themeMenu = $('#theme-menu');
+function syncThemeMenu() {
+  const choice = window.deckTheme?.choice() || 'system';
+  $$('[data-theme-choice]', themeMenu).forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeChoice === choice)));
+  const names = { light: 'Tema claro', dark: 'Tema escuro', system: 'Tema do sistema' };
+  $('#btn-theme').setAttribute('aria-label', names[choice]);
+  $('#btn-theme').title = names[choice];
+}
+function toggleThemeMenu(open = themeMenu.hidden) {
+  themeMenu.hidden = !open;
+  $('#btn-theme').setAttribute('aria-expanded', String(open));
+  if (open) { syncThemeMenu(); themeMenu.querySelector('[aria-checked="true"]')?.focus(); }
+}
+$('#btn-theme').onclick = (e) => { e.stopPropagation(); toggleThemeMenu(); };
+themeMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-theme-choice]');
+  if (!b) return;
+  window.deckTheme?.set(b.dataset.themeChoice);
+  toggleThemeMenu(false);
+  $('#btn-theme').focus();
+});
+document.addEventListener('click', (e) => { if (!themeMenu.hidden && !e.target.closest('.theme-switch')) toggleThemeMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !themeMenu.hidden) { toggleThemeMenu(false); $('#btn-theme').focus(); } });
+document.addEventListener('deck-theme', syncThemeMenu);
+syncThemeMenu();
 
 $('#btn-fullscreen').onclick = () => {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -361,7 +403,12 @@ function showTypeFields() {
 }
 
 function updatePreview() {
-  fillKey($('#preview'), { label: field('label').value, icon: field('icon').value, color: editColor });
+  fillKey($('#preview'), {
+    label: field('label').value,
+    icon: field('icon').value,
+    color: editColor,
+    action: { type: field('type').value, keys: field('keys').value.trim() },
+  });
 }
 
 function openEditor(pageIdx, btnIdx) {

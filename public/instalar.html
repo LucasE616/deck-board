@@ -7,17 +7,19 @@
   <title>Instalar o Deck Board como app</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
+  <script src="/theme.js"></script>
   <style>
-    .guide { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 20px) 18px 40px; line-height: 1.5; }
-    .guide h1 { font-size: 22px; margin: 8px 0 4px; }
+    .guide { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 20px) 18px 40px; line-height: 1.6; }
+    .guide-top { display: flex; align-items: baseline; justify-content: space-between; }
+    .guide h1 { font-size: 1.8rem; letter-spacing: -0.03em; margin: 28px 0 6px; }
     .guide > p { color: var(--muted); margin-top: 0; }
-    .back { color: var(--muted); text-decoration: none; font-size: 14px; }
-    .os-tabs { display: flex; gap: 6px; margin: 18px 0 12px; }
-    .os-tabs .tab { cursor: pointer; }
+    .back { color: var(--muted); text-decoration: none; font: 13px var(--mono); }
+    .back:hover { color: var(--accent); }
+    .os-tabs { display: flex; gap: 2px; margin: 22px 0 4px; border-bottom: 1px solid var(--border); }
     ol { padding-left: 22px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
-    ol li::marker { color: var(--accent); font-weight: 700; }
-    .card { background: var(--panel); border-radius: 16px; padding: 16px; margin: 14px 0; }
-    .card h2 { font-size: 16px; margin: 0 0 10px; }
+    ol li::marker { color: var(--accent); font: 700 13px var(--mono); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin: 14px 0; }
+    .card h2 { font-size: 1rem; letter-spacing: -0.01em; margin: 0 0 10px; }
     .big { display: block; text-align: center; text-decoration: none; margin: 4px 0 0; }
     .note { font-size: 13px; color: var(--muted); }
     .fp { font-family: Consolas, ui-monospace, monospace; font-size: 11px; word-break: break-all; color: var(--muted); }
@@ -29,20 +31,23 @@
 </head>
 <body>
   <main class="guide">
-    <a class="back" href="/">← Voltar ao deck</a>
-    <h1>📲 Instalar como app</h1>
+    <div class="guide-top">
+      <span class="logo">le</span>
+      <a class="back" href="/">← voltar ao deck</a>
+    </div>
+    <h1>Instalar como app</h1>
     <p>Para virar app de verdade (ícone, tela cheia, abre na hora), o celular precisa de uma conexão segura (HTTPS)
       com o notebook. Isso exige instalar <b>uma vez</b> o certificado do Deck Board no celular.</p>
 
     <div id="already" class="card" hidden>
-      <h2>✅ Você já está na versão segura</h2>
+      <h2>Você já está na versão segura ✓</h2>
       <p class="note" id="already-text"></p>
       <a class="btn primary big" href="/">Abrir o deck</a>
     </div>
 
     <div class="card">
       <h2>1. Baixe o certificado</h2>
-      <a class="btn primary big" href="/deckboard-ca.crt" download="deckboard-ca.crt">⬇️ Baixar certificado</a>
+      <a class="btn primary big" href="/deckboard-ca.crt" download="deckboard-ca.crt">Baixar certificado ↓</a>
     </div>
 
     <div class="os-tabs">
@@ -86,7 +91,7 @@
     </div>
 
     <div class="card">
-      <h2>🔒 É seguro?</h2>
+      <h2>É seguro?</h2>
       <p class="note">O certificado foi criado no seu notebook e tem uma trava (<i>name constraints</i>): ele <b>só vale para
         endereços da rede local</b> (192.168.x.x, 10.x.x.x, 172.16–31.x.x, nomes .local). O celular recusa esse certificado para
         qualquer site da internet, então ele não serve para interceptar seu banco, e-mail etc.</p>

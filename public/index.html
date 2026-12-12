@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#0f1117">
+  <meta name="theme-color" content="#08070b">
+  <meta name="color-scheme" content="dark light">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,52 +14,79 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="/style.css">
+  <script src="/theme.js"></script>
 </head>
 <body>
   <!-- Tela de pareamento -->
   <section id="login" class="login" hidden>
     <div class="login-box">
-      <div class="logo">🎛️</div>
+      <div class="logo logo-big">le</div>
       <h1>Deck Board</h1>
-      <p>Escaneie o QR code que aparece no notebook ou digite a senha mostrada lá.</p>
+      <p>Aponte a câmera do celular para o QR code mostrado no notebook, ou digite a senha de pareamento.</p>
       <form id="login-form">
         <input id="login-token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="senha de pareamento">
         <button type="submit" class="btn primary">Conectar</button>
       </form>
       <p id="login-error" class="error"></p>
+      <p class="login-hint">No notebook: <kbd>localhost:3210/pair</kbd></p>
     </div>
   </section>
 
   <!-- Deck -->
   <section id="app" class="app" hidden>
     <header class="topbar">
-      <span id="status" class="status" title="Conexão com o notebook"></span>
-      <nav id="tabs" class="tabs"></nav>
-      <button id="btn-install" class="icon-btn install" title="Instalar como app" hidden>⬇️</button>
-      <button id="btn-fullscreen" class="icon-btn" title="Tela cheia">⛶</button>
-      <button id="btn-edit" class="icon-btn" title="Editar botões">✏️</button>
+      <div class="brand">
+        <span class="logo">le</span>
+        <span class="brand-name">deck</span>
+        <span id="status" class="status" title="Conexão com o notebook"><i></i><span id="status-text">conectando</span></span>
+      </div>
+
+      <div class="actions">
+        <button id="btn-install" class="icon-btn install" title="Instalar como app" aria-label="Instalar como app" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
+        </button>
+        <div class="theme-switch">
+          <button id="btn-theme" class="icon-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" aria-label="Tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          </button>
+          <div id="theme-menu" class="theme-menu" role="menu" aria-label="Tema" hidden>
+            <button role="menuitemradio" data-theme-choice="light">Claro</button>
+            <button role="menuitemradio" data-theme-choice="dark">Escuro</button>
+            <button role="menuitemradio" data-theme-choice="system">Sistema</button>
+          </div>
+        </div>
+        <button id="btn-fullscreen" class="icon-btn" title="Tela cheia" aria-label="Tela cheia">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+        </button>
+        <button id="btn-edit" class="icon-btn" title="Editar botões" aria-label="Editar botões">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5l4 4M4 20l1-4.5L15.8 4.7a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L8.5 19 4 20z"/></svg>
+        </button>
+      </div>
+
+      <nav id="tabs" class="tabs" aria-label="Páginas"></nav>
     </header>
 
     <div id="banner" class="banner" hidden>
       <span id="banner-text"></span>
       <a id="banner-link" class="banner-action" href="/instalar.html"></a>
-      <button id="banner-close" class="banner-close" title="Fechar">✕</button>
+      <button id="banner-close" class="banner-close" title="Fechar" aria-label="Fechar">✕</button>
     </div>
 
     <div id="edit-bar" class="edit-bar" hidden>
-      <button class="chip" data-cmd="add-page">＋ Página</button>
-      <button class="chip" data-cmd="rename-page">Renomear</button>
-      <button class="chip" data-cmd="page-left">◀</button>
-      <button class="chip" data-cmd="page-right">▶</button>
-      <button class="chip" data-cmd="delete-page">Excluir página</button>
-      <label class="chip">Colunas
+      <button class="chip" data-cmd="add-page">+ página</button>
+      <button class="chip" data-cmd="rename-page">renomear</button>
+      <button class="chip" data-cmd="page-left" aria-label="Mover página para a esquerda">←</button>
+      <button class="chip" data-cmd="page-right" aria-label="Mover página para a direita">→</button>
+      <button class="chip" data-cmd="delete-page">excluir página</button>
+      <label class="chip">colunas
         <select id="cols">
           <option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
         </select>
       </label>
-      <label class="chip"><input type="checkbox" id="wake"> Tela sempre ligada</label>
-      <button class="chip" data-cmd="reset">Restaurar padrão</button>
-      <button class="chip" data-cmd="logout">Desparear</button>
+      <label class="chip"><input type="checkbox" id="wake"> tela sempre ligada</label>
+      <button class="chip" data-cmd="reset">restaurar padrão</button>
+      <button class="chip danger" data-cmd="logout">desparear</button>
     </div>
 
     <main id="grid" class="grid"></main>
@@ -71,7 +99,7 @@
       <h2 id="editor-title">Editar botão</h2>
 
       <div class="preview-row">
-        <div id="preview" class="key preview"><span class="key-icon"></span><span class="key-label"></span></div>
+        <div id="preview" class="key preview"><span class="key-icon"></span><span class="key-label"></span><span class="key-hint"></span></div>
         <div class="stack">
           <label>Nome <input name="label" maxlength="40" placeholder="Ex.: Play / Pausa"></label>
           <label>Ícone (emoji ou texto curto) <input name="icon" maxlength="8" placeholder="🎵"></label>

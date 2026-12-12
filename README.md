@@ -123,6 +123,8 @@ server/helper.ps1           ajudante do Windows (teclas, texto, abrir programas)
 server/keys.js              nomes de teclas -> códigos do Windows
 server/default-config.json  botões padrão
 public/                     app do celular (HTML/CSS/JS, sem build)
+public/theme.js             tema claro/escuro/sistema (identidade do lucasemanuel.com.br)
+public/fonts/               JetBrains Mono (licença SIL OFL, em OFL.txt)
 public/sw.js                service worker (abre offline, na hora)
 public/instalar.html        passo a passo para instalar o certificado e o app
 scripts/                    abrir junto com o Windows; gerar-icones.mjs refaz os ícones PNG

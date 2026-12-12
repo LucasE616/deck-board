@@ -131,6 +131,8 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 function send(res, status, body, type = 'application/json; charset=utf-8') {
@@ -174,32 +176,49 @@ async function pairPage() {
     const url = urlFor(a.address);
     const svg = await QRCode.toString(url, { type: 'svg', margin: 1, width: 280 });
     return `<div class="card${i ? ' alt' : ''}"><div class="qr">${svg}</div>
-      <div><b>${a.name}</b><br><code>${a.address}</code></div></div>`;
+      <div class="net"><span>${a.name}</span><code>${a.address}</code></div></div>`;
   }));
   const first = addrs[0];
-  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Parear Deck Board</title>
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Parear · Deck Board</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
 <style>
-body{font-family:system-ui,Segoe UI,sans-serif;background:#0f1117;color:#e7e9ee;margin:0;padding:32px;display:flex;flex-direction:column;align-items:center}
-h1{margin:0 0 4px}p{color:#9aa3b2;max-width:560px;text-align:center;line-height:1.5}
-.grid{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;margin-top:16px}
-.card{background:#1a1d27;border-radius:16px;padding:20px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
-.card.alt{opacity:.75}.qr{background:#fff;border-radius:12px;padding:8px;width:280px;height:280px}
-code{background:#262a36;padding:2px 8px;border-radius:6px}
-.pin{font-size:28px;letter-spacing:4px;font-family:Consolas,monospace;background:#262a36;padding:8px 16px;border-radius:10px}
+body{padding:0 clamp(1rem,4vw,2.5rem) 48px}
+header{display:flex;align-items:baseline;gap:8px;height:4.5rem;align-items:center;border-bottom:1px solid var(--border);margin:0 calc(-1 * clamp(1rem,4vw,2.5rem));padding:0 clamp(1rem,4vw,2.5rem)}
+main{max-width:760px;margin:0 auto}
+h1{font-size:clamp(2rem,6vw,3rem);letter-spacing:-0.03em;margin:48px 0 8px}
+.lead{color:var(--muted);line-height:1.7;max-width:560px;margin:0}
+.grid2{display:flex;flex-wrap:wrap;gap:20px;margin-top:32px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card.alt{opacity:.7}
+.qr{background:#fff;border-radius:8px;padding:8px;width:264px;height:264px}
+.qr svg{display:block;width:100%;height:100%}
+.net{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.label{font-size:.72rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:40px 0 10px}
+.pin{display:inline-block;font:500 28px var(--mono);letter-spacing:.2em;color:var(--accent);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 18px}
+p{line-height:1.7}
+.fp{font:11px var(--mono);color:var(--muted);word-break:break-all}
+.warn{color:var(--err)}
 </style></head><body>
-<h1>🎛️ Deck Board</h1>
-<p>No celular (mesma rede Wi-Fi do notebook), abra a câmera e aponte para o QR code.
-Se tiver mais de um, comece pelo primeiro.</p>
-${first ? '' : '<p style="color:#f87171">Nenhuma rede encontrada. Conecte o notebook ao Wi-Fi e recarregue esta página.</p>'}
-<div class="grid">${items.join('')}</div>
-<p>Sem câmera? Digite no navegador do celular <code>${first ? `http://${first.address}:${PORT}` : '...'}</code>
-e use a senha:</p><div class="pin">${secret.token}</div>
-<p><b>📲 Para instalar como app:</b> depois de abrir no celular, toque no aviso <i>"Instalar como app"</i>.
-Ele ensina a instalar o certificado da rede local (uma vez só) e abre a versão HTTPS
-<code>${first ? httpsUrl(first.address) : '...'}</code>.</p>
-<p style="font-size:12px">Impressão digital do certificado (SHA-256), para conferir no celular:<br>
-<code style="word-break:break-all">${certs.caFingerprint()}</code></p>
+<header><span class="logo">le</span><span class="brand-name">deck · parear</span></header>
+<main>
+<h1>Conecte o celular</h1>
+<p class="lead">Com o celular na mesma rede Wi-Fi do notebook, abra a câmera e aponte para o QR code.
+Se aparecer mais de um, comece pelo primeiro.</p>
+${first ? '' : '<p class="warn">Nenhuma rede encontrada. Conecte o notebook ao Wi-Fi e recarregue esta página.</p>'}
+<div class="grid2">${items.join('')}</div>
+
+<p class="label">Sem câmera</p>
+<p>Digite no navegador do celular <kbd>${first ? `http://${first.address}:${PORT}` : '...'}</kbd> e use a senha:</p>
+<div class="pin">${secret.token}</div>
+
+<p class="label">Instalar como app</p>
+<p>Depois de abrir no celular, toque no aviso <b>Instalar</b>. Ele ensina a instalar o certificado da rede local
+(uma vez só) e abre a versão segura <kbd>${first ? httpsUrl(first.address) : '...'}</kbd>.</p>
+<p class="fp">Impressão digital do certificado (SHA-256): ${certs.caFingerprint()}</p>
+</main>
 </body></html>`;
 }
 
