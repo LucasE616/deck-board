@@ -1,0 +1,503 @@
+// Deck Board — app do celular.
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+const COLORS = ['#7c3aed', '#2563eb', '#0891b2', '#059669', '#65a30d', '#d97706', '#ea580c', '#dc2626', '#db2777', '#475569', '#1f2937'];
+const EMOJIS = ['⏯️', '⏭️', '⏮️', '🔊', '🔉', '🔇', '🎵', '🎧', '🎙️', '📷', '🖥️', '💻', '🌐', '📁', '📝', '📋', '✂️', '💾',
+  '🔍', '⚙️', '🔒', '🌙', '⏻', '🚀', '⭐', '🔥', '💬', '📧', '📅', '🎮', '🎬', '📺', '🧮', '🗂️', '✅', '❌', '➕', '🔄'];
+const KEY_CHIPS = ['ctrl', 'shift', 'alt', 'win', 'enter', 'esc', 'tab', 'space', 'f5', 'playpause', 'next', 'prev', 'volumeup', 'volumedown', 'mute'];
+
+const state = {
+  token: localStorage.getItem('deck-token') || '',
+  config: null,
+  page: Number(localStorage.getItem('deck-page')) || 0,
+  editing: false,
+  edit: null, // { pageIdx, btnIdx } — btnIdx = -1 para botão novo
+  online: false,
+};
+
+// ---------- API ----------
+
+async function api(path, { method = 'GET', body } = {}) {
+  const res = await fetch(path, {
+    method,
+    headers: { 'x-deck-token': state.token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { showLogin('Senha de pareamento inválida. Escaneie o QR code de novo.'); throw new Error(data.error); }
+  if (!res.ok) throw new Error(data.error || `Erro ${res.status}`);
+  return data;
+}
+
+const saveConfig = () => api('/api/config', { method: 'PUT', body: state.config });
+
+// ---------- avisos ----------
+
+let toastTimer;
+function toast(msg, isError = false) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.toggle('err', isError);
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, isError ? 4000 : 2000);
+}
+
+function confirmDialog(text) {
+  return new Promise((resolve) => {
+    const dlg = $('#confirm');
+    $('#confirm-text').textContent = text;
+    dlg.returnValue = '';
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'yes'), { once: true });
+    dlg.showModal();
+  });
+}
+
+const vibrate = (ms) => { try { navigator.vibrate?.(ms); } catch {} };
+
+// ---------- pareamento ----------
+
+function showLogin(message = '') {
+  $('#app').hidden = true;
+  $('#login').hidden = false;
+  $('#login-error').textContent = message;
+}
+
+$('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  state.token = $('#login-token').value.trim().toLowerCase();
+  localStorage.setItem('deck-token', state.token);
+  await start();
+});
+
+async function start() {
+  try {
+    state.config = await api('/api/config');
+  } catch (err) {
+    const msg = err.message === 'Failed to fetch' || !err.message
+      ? 'Não consegui falar com o notebook. O Deck Board está aberto lá e na mesma rede Wi-Fi?'
+      : err.message;
+    if ($('#app').hidden) showLogin(msg);
+    else toast(msg, true);
+    return;
+  }
+  $('#login').hidden = true;
+  $('#app').hidden = false;
+  state.page = Math.min(state.page, state.config.pages.length - 1);
+  render();
+  ping();
+}
+
+// ---------- desenho ----------
+
+function columns() {
+  const base = Number(state.config.settings?.columns) || 4;
+  return innerWidth > innerHeight ? base * 2 : base; // deitado: o dobro de colunas
+}
+
+function render() {
+  const { pages } = state.config;
+  if (!pages.length) pages.push({ id: uid(), name: 'Página 1', buttons: [] });
+  state.page = Math.max(0, Math.min(state.page, pages.length - 1));
+  localStorage.setItem('deck-page', state.page);
+
+  document.documentElement.style.setProperty('--cols', columns());
+  document.body.classList.toggle('editing', state.editing);
+  $('#btn-edit').classList.toggle('active', state.editing);
+  $('#edit-bar').hidden = !state.editing;
+  $('#cols').value = String(state.config.settings?.columns || 4);
+
+  // abas
+  const tabs = $('#tabs');
+  tabs.replaceChildren(...pages.map((p, i) => {
+    const t = document.createElement('button');
+    t.className = 'tab' + (i === state.page ? ' active' : '');
+    t.textContent = p.name;
+    t.onclick = () => { state.page = i; render(); };
+    return t;
+  }));
+  tabs.children[state.page]?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+
+  // botões
+  const page = pages[state.page];
+  const grid = $('#grid');
+  const keys = page.buttons.map((b, i) => keyElement(b, i));
+  if (state.editing) {
+    const add = document.createElement('button');
+    add.className = 'key add';
+    add.innerHTML = '<span class="key-icon">＋</span><span class="key-label">Novo botão</span>';
+    add.onclick = () => openEditor(state.page, -1);
+    keys.push(add);
+  } else if (!keys.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'Página vazia. Toque em ✏️ para adicionar botões.';
+    keys.push(empty);
+  }
+  grid.replaceChildren(...keys);
+
+  $('#dots').replaceChildren(...pages.map((_, i) => {
+    const d = document.createElement('span');
+    if (i === state.page) d.className = 'active';
+    return d;
+  }));
+}
+
+function fillKey(el, b) {
+  el.style.setProperty('--c', b.color || '#475569');
+  el.querySelector('.key-icon').textContent = b.icon || '';
+  el.querySelector('.key-label').textContent = b.label || '';
+}
+
+function keyElement(b, index) {
+  const el = document.createElement('button');
+  el.className = 'key';
+  el.innerHTML = '<span class="key-icon"></span><span class="key-label"></span>';
+  fillKey(el, b);
+
+  let repeatTimer;
+  const stopRepeat = () => { clearTimeout(repeatTimer); clearInterval(repeatTimer); };
+
+  el.addEventListener('click', () => {
+    if (state.editing) return openEditor(state.page, index);
+    if (!b.repeat) press(b, el);
+  });
+
+  if (b.repeat) {
+    el.addEventListener('pointerdown', () => {
+      if (state.editing) return;
+      press(b, el);
+      repeatTimer = setTimeout(() => { repeatTimer = setInterval(() => press(b, el, true), 140); }, 420);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => el.addEventListener(ev, stopRepeat));
+  }
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  return el;
+}
+
+async function press(b, el, quiet = false) {
+  if (b.confirm && !(await confirmDialog(`${b.icon || ''} ${b.label || 'Executar'}?`))) return;
+  if (!quiet) vibrate(12);
+  await run(b.action, el);
+}
+
+async function run(action, el) {
+  el?.classList.remove('ok', 'err');
+  try {
+    const r = await api('/api/run', { method: 'POST', body: { action } });
+    if (!r.ok) throw new Error(r.error);
+    setOnline(true);
+    if (el) { void el.offsetWidth; el.classList.add('ok'); }
+    return true;
+  } catch (err) {
+    if (el) { void el.offsetWidth; el.classList.add('err'); }
+    vibrate([40, 60, 40]);
+    toast(err.message === 'Failed to fetch' ? 'Sem conexão com o notebook' : err.message, true);
+    return false;
+  }
+}
+
+// ---------- conexão ----------
+
+function setOnline(on) {
+  state.online = on;
+  $('#status').classList.toggle('on', on);
+}
+
+let pingTimer;
+async function ping() {
+  clearTimeout(pingTimer);
+  try {
+    const r = await api('/api/ping');
+    setOnline(true);
+    $('#status').title = 'Conectado a ' + r.host;
+  } catch {
+    setOnline(false);
+  }
+  pingTimer = setTimeout(ping, 4000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.config) ping(); });
+
+// ---------- gestos e topo ----------
+
+let touch;
+$('#grid').addEventListener('touchstart', (e) => { touch = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+$('#grid').addEventListener('touchend', (e) => {
+  if (!touch) return;
+  const dx = e.changedTouches[0].clientX - touch.x;
+  const dy = e.changedTouches[0].clientY - touch.y;
+  touch = null;
+  if (Math.abs(dx) < 70 || Math.abs(dy) > 50) return;
+  const next = state.page + (dx < 0 ? 1 : -1);
+  if (next >= 0 && next < state.config.pages.length) { state.page = next; render(); }
+});
+
+addEventListener('resize', () => state.config && render());
+
+$('#btn-edit').onclick = () => { state.editing = !state.editing; render(); };
+
+$('#btn-fullscreen').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(() => toast('Tela cheia não suportada neste navegador'));
+};
+
+// ---------- barra de edição ----------
+
+$('#cols').onchange = async (e) => {
+  state.config.settings = { ...state.config.settings, columns: Number(e.target.value) };
+  render();
+  await saveConfig().catch((err) => toast(err.message, true));
+};
+
+$('#edit-bar').addEventListener('click', async (e) => {
+  const cmd = e.target.closest('[data-cmd]')?.dataset.cmd;
+  if (!cmd) return;
+  const pages = state.config.pages;
+  const page = pages[state.page];
+
+  if (cmd === 'add-page') {
+    const name = prompt('Nome da nova página:', `Página ${pages.length + 1}`);
+    if (!name) return;
+    pages.push({ id: uid(), name: name.trim(), buttons: [] });
+    state.page = pages.length - 1;
+  } else if (cmd === 'rename-page') {
+    const name = prompt('Novo nome da página:', page.name);
+    if (!name) return;
+    page.name = name.trim();
+  } else if (cmd === 'page-left' || cmd === 'page-right') {
+    const to = state.page + (cmd === 'page-left' ? -1 : 1);
+    if (to < 0 || to >= pages.length) return;
+    [pages[state.page], pages[to]] = [pages[to], pages[state.page]];
+    state.page = to;
+  } else if (cmd === 'delete-page') {
+    if (pages.length === 1) return toast('Precisa ter pelo menos uma página');
+    if (!(await confirmDialog(`Excluir a página "${page.name}" e seus ${page.buttons.length} botões?`))) return;
+    pages.splice(state.page, 1);
+  } else if (cmd === 'reset') {
+    if (!(await confirmDialog('Voltar para os botões padrão? Suas mudanças serão perdidas.'))) return;
+    try { state.config = await api('/api/config/reset', { method: 'POST' }); state.page = 0; render(); toast('Botões restaurados'); }
+    catch (err) { toast(err.message, true); }
+    return;
+  } else if (cmd === 'logout') {
+    if (!(await confirmDialog('Desparear este celular do notebook?'))) return;
+    localStorage.removeItem('deck-token');
+    state.token = '';
+    showLogin();
+    return;
+  }
+  render();
+  await saveConfig().catch((err) => toast(err.message, true));
+});
+
+// ---------- editor de botão ----------
+
+const form = $('#editor-form');
+const field = (name) => form.elements[name];
+
+$('#emoji-pick').append(...EMOJIS.map((em) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = em;
+  b.onclick = () => { field('icon').value = em; updatePreview(); };
+  return b;
+}));
+
+$('#key-chips').append(...KEY_CHIPS.map((k) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = k;
+  b.onclick = () => {
+    const cur = field('keys').value.trim().replace(/\+$/, '');
+    field('keys').value = cur ? `${cur}+${k}` : k;
+    if (['ctrl', 'shift', 'alt', 'win'].includes(k)) field('keys').value += '+';
+    field('keys').focus();
+  };
+  return b;
+}));
+
+let editColor = COLORS[0];
+function renderColors() {
+  $('#color-pick').replaceChildren(...COLORS.map((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.background = c;
+    b.className = c === editColor ? 'active' : '';
+    b.onclick = () => { editColor = c; renderColors(); updatePreview(); };
+    return b;
+  }));
+}
+
+function showTypeFields() {
+  const type = field('type').value;
+  $$('fieldset[data-type]', form).forEach((fs) => { fs.hidden = fs.dataset.type !== type; });
+}
+
+function updatePreview() {
+  fillKey($('#preview'), { label: field('label').value, icon: field('icon').value, color: editColor });
+}
+
+function openEditor(pageIdx, btnIdx) {
+  const isNew = btnIdx < 0;
+  const b = isNew
+    ? { label: '', icon: '⭐', color: COLORS[state.config.pages[pageIdx].buttons.length % COLORS.length], action: { type: 'hotkey', keys: '' } }
+    : state.config.pages[pageIdx].buttons[btnIdx];
+  const a = b.action || {};
+  state.edit = { pageIdx, btnIdx };
+
+  form.reset();
+  $('#editor-title').textContent = isNew ? 'Novo botão' : 'Editar botão';
+  $('#editor-error').textContent = '';
+  field('label').value = b.label || '';
+  field('icon').value = b.icon || '';
+  editColor = b.color || COLORS[0];
+  field('type').value = a.type === 'media' ? 'hotkey' : (a.type || 'hotkey');
+  field('keys').value = a.keys || '';
+  field('target').value = a.target || '';
+  field('args').value = a.args || '';
+  field('text').value = a.text || '';
+  field('enter').checked = !!a.enter;
+  field('command').value = a.command && a.type === 'command' ? a.command : '';
+  field('shell').value = a.shell || 'powershell';
+  field('showWindow').checked = a.hidden === false;
+  field('systemCommand').value = a.type === 'system' ? a.command : 'lock';
+  field('steps').value = JSON.stringify(a.steps || [], null, 2);
+  field('confirm').checked = !!b.confirm;
+  field('repeat').checked = !!b.repeat;
+
+  const pageSel = field('page');
+  pageSel.replaceChildren(...state.config.pages.map((p, i) => new Option(p.name, i, false, i === pageIdx)));
+
+  $$('[data-cmd=delete], [data-cmd=move-left], [data-cmd=move-right]', form).forEach((x) => { x.hidden = isNew; });
+  renderColors();
+  showTypeFields();
+  updatePreview();
+  $('#editor').showModal();
+}
+
+function buildAction() {
+  const type = field('type').value;
+  switch (type) {
+    case 'hotkey': {
+      const keys = field('keys').value.trim().replace(/\s+/g, '').replace(/\+$/, '');
+      if (!keys) throw new Error('Digite as teclas do atalho');
+      return { type, keys };
+    }
+    case 'open': {
+      const target = field('target').value.trim();
+      if (!target) throw new Error('Informe o que abrir');
+      const action = { type, target };
+      if (field('args').value.trim()) action.args = field('args').value.trim();
+      return action;
+    }
+    case 'text': {
+      const text = field('text').value;
+      if (!text) throw new Error('Digite o texto');
+      return { type, text, ...(field('enter').checked ? { enter: true } : {}) };
+    }
+    case 'command': {
+      const command = field('command').value.trim();
+      if (!command) throw new Error('Digite o comando');
+      return { type, command, shell: field('shell').value, ...(field('showWindow').checked ? { hidden: false } : {}) };
+    }
+    case 'system':
+      return { type, command: field('systemCommand').value };
+    case 'sequence': {
+      let steps;
+      try { steps = JSON.parse(field('steps').value); } catch { throw new Error('O JSON dos passos está com erro'); }
+      if (!Array.isArray(steps) || !steps.length) throw new Error('A sequência precisa ser uma lista com passos');
+      return { type, steps };
+    }
+  }
+  throw new Error('Tipo desconhecido');
+}
+
+function buildButton(base = {}) {
+  const b = {
+    ...base,
+    id: base.id || uid(),
+    label: field('label').value.trim(),
+    icon: field('icon').value.trim(),
+    color: editColor,
+    action: buildAction(),
+  };
+  if (field('confirm').checked) b.confirm = true; else delete b.confirm;
+  if (field('repeat').checked) b.repeat = true; else delete b.repeat;
+  return b;
+}
+
+form.addEventListener('submit', (e) => e.preventDefault()); // Enter num campo não fecha o editor
+
+form.addEventListener('input', (e) => {
+  if (e.target.name === 'type') showTypeFields();
+  updatePreview();
+});
+
+form.addEventListener('click', async (e) => {
+  const cmd = e.target.closest('[data-cmd]')?.dataset.cmd;
+  if (!cmd) return;
+  const { pageIdx, btnIdx } = state.edit;
+  const buttons = state.config.pages[pageIdx].buttons;
+  const err = $('#editor-error');
+  err.textContent = '';
+
+  try {
+    if (cmd === 'cancel') return $('#editor').close();
+
+    if (cmd === 'test') {
+      const ok = await run(buildAction(), $('#preview'));
+      if (ok) toast('Funcionou ✅');
+      return;
+    }
+
+    if (cmd === 'move-left' || cmd === 'move-right') {
+      const to = btnIdx + (cmd === 'move-left' ? -1 : 1);
+      if (to < 0 || to >= buttons.length) return;
+      [buttons[btnIdx], buttons[to]] = [buttons[to], buttons[btnIdx]];
+      state.edit.btnIdx = to;
+      render();
+      await saveConfig();
+      return;
+    }
+
+    if (cmd === 'delete') {
+      if (!(await confirmDialog(`Excluir o botão "${buttons[btnIdx].label}"?`))) return;
+      buttons.splice(btnIdx, 1);
+    }
+
+    if (cmd === 'save') {
+      const button = buildButton(btnIdx >= 0 ? buttons[btnIdx] : {});
+      const targetPage = Number(field('page').value);
+      if (btnIdx >= 0 && targetPage === pageIdx) {
+        buttons[btnIdx] = button;
+      } else {
+        if (btnIdx >= 0) buttons.splice(btnIdx, 1);
+        state.config.pages[targetPage].buttons.push(button);
+      }
+    }
+
+    await saveConfig();
+    $('#editor').close();
+    render();
+    toast('Salvo');
+  } catch (ex) {
+    err.textContent = ex.message;
+  }
+});
+
+function uid() {
+  return Math.random().toString(36).slice(2, 9);
+}
+
+// ---------- início ----------
+
+const params = new URLSearchParams(location.search);
+if (params.get('t')) {
+  state.token = params.get('t');
+  localStorage.setItem('deck-token', state.token);
+  history.replaceState(null, '', location.pathname);
+}
+
+if (state.token) start();
+else showLogin();

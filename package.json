@@ -1,0 +1,17 @@
+{
+  "name": "deck-board",
+  "version": "1.0.0",
+  "description": "Deck de atalhos estilo Stream Deck: toque no celular, a ação acontece no notebook (Windows).",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

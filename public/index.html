@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0f1117">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Deck Board">
+  <title>Deck Board</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- Tela de pareamento -->
+  <section id="login" class="login" hidden>
+    <div class="login-box">
+      <div class="logo">🎛️</div>
+      <h1>Deck Board</h1>
+      <p>Escaneie o QR code que aparece no notebook ou digite a senha mostrada lá.</p>
+      <form id="login-form">
+        <input id="login-token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="senha de pareamento">
+        <button type="submit" class="btn primary">Conectar</button>
+      </form>
+      <p id="login-error" class="error"></p>
+    </div>
+  </section>
+
+  <!-- Deck -->
+  <section id="app" class="app" hidden>
+    <header class="topbar">
+      <span id="status" class="status" title="Conexão com o notebook"></span>
+      <nav id="tabs" class="tabs"></nav>
+      <button id="btn-fullscreen" class="icon-btn" title="Tela cheia">⛶</button>
+      <button id="btn-edit" class="icon-btn" title="Editar botões">✏️</button>
+    </header>
+
+    <div id="edit-bar" class="edit-bar" hidden>
+      <button class="chip" data-cmd="add-page">＋ Página</button>
+      <button class="chip" data-cmd="rename-page">Renomear</button>
+      <button class="chip" data-cmd="page-left">◀</button>
+      <button class="chip" data-cmd="page-right">▶</button>
+      <button class="chip" data-cmd="delete-page">Excluir página</button>
+      <label class="chip">Colunas
+        <select id="cols">
+          <option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+        </select>
+      </label>
+      <button class="chip" data-cmd="reset">Restaurar padrão</button>
+      <button class="chip" data-cmd="logout">Desparear</button>
+    </div>
+
+    <main id="grid" class="grid"></main>
+    <div id="dots" class="dots"></div>
+  </section>
+
+  <!-- Editor de botão -->
+  <dialog id="editor" class="sheet">
+    <form id="editor-form" method="dialog">
+      <h2 id="editor-title">Editar botão</h2>
+
+      <div class="preview-row">
+        <div id="preview" class="key preview"><span class="key-icon"></span><span class="key-label"></span></div>
+        <div class="stack">
+          <label>Nome <input name="label" maxlength="40" placeholder="Ex.: Play / Pausa"></label>
+          <label>Ícone (emoji ou texto curto) <input name="icon" maxlength="8" placeholder="🎵"></label>
+        </div>
+      </div>
+
+      <div id="emoji-pick" class="emoji-pick"></div>
+      <div id="color-pick" class="color-pick"></div>
+
+      <label>O que o botão faz
+        <select name="type">
+          <option value="hotkey">Atalho de teclado / mídia</option>
+          <option value="open">Abrir programa, pasta ou site</option>
+          <option value="text">Digitar um texto</option>
+          <option value="command">Rodar comando (PowerShell / CMD)</option>
+          <option value="system">Sistema (bloquear, desligar...)</option>
+          <option value="sequence">Sequência de ações (avançado)</option>
+        </select>
+      </label>
+
+      <fieldset data-type="hotkey">
+        <label>Teclas <input name="keys" autocapitalize="off" spellcheck="false" placeholder="ctrl+shift+t"></label>
+        <div class="chips" id="key-chips"></div>
+        <p class="hint">Junte as teclas com <b>+</b>. Exemplos: <code>ctrl+c</code>, <code>win+shift+s</code>, <code>alt+f4</code>, <code>f5</code>.
+          Mídia: <code>playpause</code> <code>next</code> <code>prev</code> <code>volumeup</code> <code>volumedown</code> <code>mute</code>.
+          Outras: <code>enter esc tab space backspace delete up down left right home end pageup pagedown printscreen plus minus</code>.</p>
+      </fieldset>
+
+      <fieldset data-type="open">
+        <label>Programa, pasta ou link <input name="target" autocapitalize="off" spellcheck="false" placeholder="https://... ou notepad ou C:\Pasta"></label>
+        <label>Argumentos (opcional) <input name="args" autocapitalize="off" spellcheck="false"></label>
+        <p class="hint">Funciona com links (<code>https://</code>), nomes de programas (<code>notepad</code>, <code>calc</code>, <code>spotify:</code>),
+          caminhos de arquivos/pastas e telas do Windows (<code>ms-settings:bluetooth</code>).</p>
+      </fieldset>
+
+      <fieldset data-type="text">
+        <label>Texto <textarea name="text" rows="3"></textarea></label>
+        <label class="check"><input type="checkbox" name="enter"> Apertar Enter no final</label>
+      </fieldset>
+
+      <fieldset data-type="command">
+        <label>Comando <textarea name="command" rows="3" autocapitalize="off" spellcheck="false" placeholder="Get-Process | Out-GridView"></textarea></label>
+        <label>Rodar no
+          <select name="shell"><option value="powershell">PowerShell</option><option value="cmd">CMD</option></select>
+        </label>
+        <label class="check"><input type="checkbox" name="showWindow"> Mostrar a janela do terminal</label>
+      </fieldset>
+
+      <fieldset data-type="system">
+        <label>Ação
+          <select name="systemCommand">
+            <option value="lock">Bloquear</option>
+            <option value="monitoroff">Desligar a tela</option>
+            <option value="sleep">Suspender</option>
+            <option value="hibernate">Hibernar</option>
+            <option value="logoff">Sair da conta</option>
+            <option value="restart">Reiniciar</option>
+            <option value="shutdown">Desligar</option>
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset data-type="sequence">
+        <label>Passos (JSON) <textarea name="steps" rows="7" autocapitalize="off" spellcheck="false"></textarea></label>
+        <p class="hint">Lista de ações executadas em ordem. Use <code>{"type":"wait","ms":500}</code> para esperar.
+          Ex.: <code>[{"type":"open","target":"notepad"},{"type":"wait","ms":1000},{"type":"text","text":"oi"}]</code></p>
+      </fieldset>
+
+      <label class="check"><input type="checkbox" name="confirm"> Pedir confirmação antes</label>
+      <label class="check"><input type="checkbox" name="repeat"> Repetir enquanto segura o dedo</label>
+
+      <label>Página <select name="page"></select></label>
+
+      <p id="editor-error" class="error"></p>
+
+      <div class="row">
+        <button type="button" class="btn" data-cmd="move-left">◀ Mover</button>
+        <button type="button" class="btn" data-cmd="move-right">Mover ▶</button>
+        <button type="button" class="btn" data-cmd="test">▶ Testar</button>
+      </div>
+      <div class="row">
+        <button type="button" class="btn danger" data-cmd="delete">Excluir</button>
+        <button type="button" class="btn" data-cmd="cancel">Cancelar</button>
+        <button type="button" class="btn primary" data-cmd="save">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirmação -->
+  <dialog id="confirm" class="sheet small">
+    <form method="dialog">
+      <h2 id="confirm-text">Tem certeza?</h2>
+      <div class="row">
+        <button value="no" class="btn">Cancelar</button>
+        <button value="yes" class="btn danger">Sim</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

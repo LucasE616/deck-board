@@ -1,0 +1,4 @@
+node_modules/
+# Configuração pessoal e senha de pareamento (criadas na primeira execução)
+data/
+*.log
