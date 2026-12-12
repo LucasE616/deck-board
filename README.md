@@ -4,7 +4,8 @@ Um "Stream Deck" no seu celular: você toca num botão no celular e a ação aco
 Atalhos de teclado, controle de mídia e volume, abrir programas e sites, digitar textos, rodar comandos,
 bloquear/desligar o PC, e sequências de várias ações num botão só.
 
-Não precisa instalar nada no celular: ele abre uma página pelo Wi-Fi, que pode virar um ícone na tela inicial.
+No celular não precisa de loja de apps: ele abre pelo Wi-Fi e pode ser **instalado como app (PWA)**,
+com ícone, tela cheia e abrindo na hora mesmo com o notebook desligado.
 
 ```
  Celular (navegador)  ──Wi-Fi──▶  Notebook: servidor Node.js  ──▶  Windows (teclas, programas, sistema)
@@ -28,9 +29,32 @@ Na primeira vez ele instala as dependências, abre a página com o **QR code** e
 1. Conecte o celular **na mesma rede** do notebook.
 2. Aponte a câmera para o QR code e abra o link. Pronto, já está pareado.
    *(Sem câmera: digite o endereço mostrado, tipo `http://192.168.1.13:3210`, e a senha de pareamento.)*
-3. Para virar um app: no menu do navegador, toque em **Adicionar à tela inicial**.
+### 3. Instalar como app (opcional, recomendado)
 
-### 3. Usando
+Para o celular instalar um site como app, a conexão precisa ser HTTPS. O Deck Board cria sozinho um
+certificado da sua rede local, e o celular precisa instalá-lo **uma vez**:
+
+1. No deck aberto no celular, toque no aviso **📲 Instalar**. A página mostra o passo a passo para Android e iPhone.
+2. Baixe o certificado, instale (Android: *Certificado de CA*; iPhone: instalar o perfil **e** ativar a confiança).
+3. Toque em **Testar e abrir**. O deck passa para `https://IP:3211`, já pareado.
+4. Toque em **⬇️** no topo (Android) ou **Compartilhar → Adicionar à Tela de Início** (iPhone).
+
+Depois disso, abrir pelo endereço http leva sozinho para a versão HTTPS.
+
+**O certificado é seguro?** Ele tem uma trava (*name constraints*) que o limita a endereços de rede local
+(`192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, `127.x`, `localhost`, `*.local`). O celular o recusa para
+qualquer site da internet, então ele não serve para interceptar seu banco ou e-mail. A impressão digital
+aparece em `localhost:3210/pair` e na página de instalação, para conferir.
+
+Como app, o Deck Board:
+- abre na hora, mesmo com o notebook desligado (mostra os botões e o ponto vermelho até reconectar);
+- abre em tela cheia, sem barra do navegador;
+- mantém a tela do celular ligada enquanto está aberto (dá para desligar no modo ✏️).
+
+> Dica: reserve um IP fixo para o notebook no roteador. Se o IP mudar, o certificado é refeito sozinho, mas o
+> app instalado aponta para o endereço antigo e precisa ser reinstalado.
+
+### 4. Usando
 
 - **Toque** num botão para executar. Ele pisca verde se deu certo, vermelho se deu erro.
 - **Deslize** para os lados ou toque nas abas para trocar de página.
@@ -76,7 +100,10 @@ mídia: `playpause next prev stop volumeup volumedown mute`, navegador: `browser
   Ela fica em `data/secret.json`; apague esse arquivo e reinicie para gerar outra (e desparear todos os celulares).
 - 20 tentativas erradas bloqueiam aquele endereço por 10 minutos.
 - A página `/pair` (com a senha) só abre no próprio notebook.
-- A conexão é HTTP comum, sem criptografia: use em redes de confiança (casa, não Wi-Fi público).
+- Na versão instalada (HTTPS) a conexão é criptografada. Pelo endereço http comum ela não é: nesse caso,
+  use em redes de confiança (casa, não Wi-Fi público).
+- As chaves dos certificados ficam em `data/` (fora do Git). Para gerar outro certificado, apague
+  `data/ca-*.pem` e `data/server-*` e reinicie; aí é preciso instalar o novo no celular.
 
 ## Limitações
 
@@ -89,11 +116,14 @@ mídia: `playpause next prev stop volumeup volumedown mute`, navegador: `browser
 
 ```
 iniciar.bat                 inicia o servidor (com janela e QR code)
-server/index.js             servidor HTTP, pareamento e API
+server/index.js             servidor HTTP (3210) e HTTPS (3211), pareamento e API
+server/certs.js             certificado local restrito à rede local (para o PWA)
 server/actions.js           executa as ações
 server/helper.ps1           ajudante do Windows (teclas, texto, abrir programas) que fica aberto para responder rápido
 server/keys.js              nomes de teclas -> códigos do Windows
 server/default-config.json  botões padrão
 public/                     app do celular (HTML/CSS/JS, sem build)
-scripts/                    abrir junto com o Windows
+public/sw.js                service worker (abre offline, na hora)
+public/instalar.html        passo a passo para instalar o certificado e o app
+scripts/                    abrir junto com o Windows; gerar-icones.mjs refaz os ícones PNG
 ```

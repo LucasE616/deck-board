@@ -66,13 +66,29 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .icon-btn.active { background: var(--accent); }
 
+.icon-btn.install { background: var(--accent); animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(124, 58, 237, .25); } }
+
+/* ---------- aviso (instalar como app / offline) ---------- */
+.banner {
+  display: flex; align-items: center; gap: 10px; margin: 0 10px 8px; padding: 10px 12px;
+  background: #23193d; border: 1px solid #3b2a66; border-radius: 12px; font-size: 13px;
+}
+.banner span { flex: 1; color: #d6ccf5; line-height: 1.35; }
+.banner-action {
+  flex: none; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600;
+  padding: 7px 12px; border-radius: 9px;
+}
+.banner-close { flex: none; border: 0; background: none; color: var(--muted); font-size: 16px; padding: 4px; }
+
 /* ---------- barra de edição ---------- */
 .edit-bar { display: flex; gap: 6px; padding: 0 10px 8px; overflow-x: auto; scrollbar-width: none; }
 .chip {
   flex: none; display: inline-flex; align-items: center; gap: 6px;
   border: 1px solid var(--panel-2); background: var(--panel); border-radius: 999px;
-  padding: 6px 12px; font-size: 13px; white-space: nowrap;
+  padding: 6px 12px; font-size: 13px; white-space: nowrap; flex-direction: row; color: var(--text);
 }
+.chip input[type=checkbox] { width: 16px; height: 16px; margin: 0; }
 .chip select { background: var(--panel-2); border: 0; border-radius: 6px; padding: 2px 4px; }
 
 /* ---------- grade de botões ---------- */

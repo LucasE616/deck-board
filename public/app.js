@@ -31,7 +31,7 @@ async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-const saveConfig = () => api('/api/config', { method: 'PUT', body: state.config });
+const saveConfig = () => api('/api/config', { method: 'PUT', body: state.config }).then((r) => { rememberConfig(); return r; });
 
 // ---------- avisos ----------
 
@@ -70,23 +70,46 @@ $('#login-form').addEventListener('submit', async (e) => {
   state.token = $('#login-token').value.trim().toLowerCase();
   localStorage.setItem('deck-token', state.token);
   await start();
+  suggestInstall();
+  updateWakeLock();
 });
 
+// Os botões ficam guardados no celular: o app abre na hora, mesmo com o notebook desligado.
+const CONFIG_CACHE = 'deck-config';
+function cachedConfig() {
+  try { return JSON.parse(localStorage.getItem(CONFIG_CACHE)); } catch { return null; }
+}
+function rememberConfig() {
+  try { localStorage.setItem(CONFIG_CACHE, JSON.stringify(state.config)); } catch {}
+}
+
+function showApp() {
+  $('#login').hidden = true;
+  $('#app').hidden = false;
+  render();
+}
+
+async function loadConfig() {
+  state.config = await api('/api/config');
+  state.fresh = true;
+  rememberConfig();
+  showApp();
+}
+
 async function start() {
+  if (!state.config && cachedConfig()) {
+    state.config = cachedConfig();
+    showApp();
+  }
   try {
-    state.config = await api('/api/config');
+    await loadConfig();
   } catch (err) {
+    if (!state.token) return;
     const msg = err.message === 'Failed to fetch' || !err.message
       ? 'Não consegui falar com o notebook. O Deck Board está aberto lá e na mesma rede Wi-Fi?'
       : err.message;
     if ($('#app').hidden) showLogin(msg);
-    else toast(msg, true);
-    return;
   }
-  $('#login').hidden = true;
-  $('#app').hidden = false;
-  state.page = Math.min(state.page, state.config.pages.length - 1);
-  render();
   ping();
 }
 
@@ -213,6 +236,7 @@ async function ping() {
     const r = await api('/api/ping');
     setOnline(true);
     $('#status').title = 'Conectado a ' + r.host;
+    if (!state.fresh) await loadConfig(); // abriu offline: pega os botões atualizados
   } catch {
     setOnline(false);
   }
@@ -283,7 +307,9 @@ $('#edit-bar').addEventListener('click', async (e) => {
   } else if (cmd === 'logout') {
     if (!(await confirmDialog('Desparear este celular do notebook?'))) return;
     localStorage.removeItem('deck-token');
+    localStorage.removeItem(CONFIG_CACHE);
     state.token = '';
+    state.config = null;
     showLogin();
     return;
   }
@@ -490,6 +516,93 @@ function uid() {
   return Math.random().toString(36).slice(2, 9);
 }
 
+// ---------- app instalável (PWA) ----------
+
+const isStandalone = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('Service worker:', err));
+}
+
+// Android/Chrome: botão "Instalar" quando o navegador permite
+let installEvent = null;
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+  $('#btn-install').hidden = false;
+});
+$('#btn-install').onclick = async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  const { outcome } = await installEvent.userChoice;
+  if (outcome === 'accepted') { $('#btn-install').hidden = true; installEvent = null; }
+};
+addEventListener('appinstalled', () => { $('#btn-install').hidden = true; toast('App instalado! Abra pelo ícone na tela inicial.'); });
+
+function showBanner(text, linkText, href, key) {
+  if (localStorage.getItem('deck-banner-' + key)) return;
+  $('#banner-text').textContent = text;
+  $('#banner-link').textContent = linkText;
+  $('#banner-link').href = href;
+  $('#banner').hidden = false;
+  $('#banner-close').onclick = () => { $('#banner').hidden = true; localStorage.setItem('deck-banner-' + key, '1'); };
+}
+
+/** O celular já confia no certificado HTTPS do notebook? */
+async function httpsReady(httpsBase) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 3000);
+  try {
+    await fetch(httpsBase + '/health', { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function suggestInstall() {
+  if (isStandalone() || $('#app').hidden) return;
+  if (window.isSecureContext) {
+    // HTTPS (ou o próprio notebook): já dá para instalar
+    if (isIOS) showBanner('Para instalar: toque em Compartilhar ⬆️ e depois em "Adicionar à Tela de Início".', 'Ok', '#', 'ios-hint');
+    return;
+  }
+  // HTTP pela rede: não dá para instalar. Se o certificado já estiver instalado, vai para o HTTPS.
+  try {
+    const { httpsPort } = await (await fetch('/info.json', { cache: 'no-store' })).json();
+    const httpsBase = `https://${location.hostname}:${httpsPort}`;
+    if (await httpsReady(httpsBase)) {
+      location.replace(`${httpsBase}/?t=${encodeURIComponent(state.token)}`);
+      return;
+    }
+  } catch {}
+  showBanner('📲 Quer o Deck Board como app, em tela cheia e com ícone?', 'Instalar', '/instalar.html', 'http-install');
+}
+$('#banner').addEventListener('click', (e) => {
+  if (e.target.id === 'banner-link' && e.target.getAttribute('href') === '#') { e.preventDefault(); $('#banner-close').click(); }
+});
+
+// Manter a tela do celular ligada enquanto o deck está aberto
+let wakeLock = null;
+const wakeWanted = () => localStorage.getItem('deck-wake') !== '0';
+async function updateWakeLock() {
+  if (!('wakeLock' in navigator)) { $('#wake').closest('label').hidden = true; return; }
+  try {
+    if (wakeWanted() && !document.hidden && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!wakeWanted() && wakeLock) {
+      await wakeLock.release();
+    }
+  } catch {}
+}
+$('#wake').checked = wakeWanted();
+$('#wake').onchange = (e) => { localStorage.setItem('deck-wake', e.target.checked ? '1' : '0'); updateWakeLock(); };
+document.addEventListener('visibilitychange', updateWakeLock);
+
 // ---------- início ----------
 
 const params = new URLSearchParams(location.search);
@@ -499,5 +612,8 @@ if (params.get('t')) {
   history.replaceState(null, '', location.pathname);
 }
 
-if (state.token) start();
-else showLogin();
+if (state.token) {
+  start().then(() => { suggestInstall(); updateWakeLock(); });
+} else {
+  showLogin();
+}

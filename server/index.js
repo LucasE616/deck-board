@@ -1,5 +1,6 @@
 // Servidor do Deck Board: roda no notebook e recebe os toques do celular pela rede Wi-Fi.
 import http from 'node:http';
+import https from 'node:https';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -9,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { executeAction, helper } from './actions.js';
+import { LocalCerts, isPrivateIPv4 } from './certs.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -17,6 +19,7 @@ const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const SECRET_FILE = path.join(DATA_DIR, 'secret.json');
 const DEFAULT_CONFIG = path.join(ROOT, 'server', 'default-config.json');
 const PORT = Number(process.env.PORT) || 3210;
+const HTTPS_PORT = Number(process.env.HTTPS_PORT) || PORT + 1;
 
 // ---------- dados ----------
 
@@ -86,6 +89,12 @@ function lanAddresses() {
 }
 
 const urlFor = (address) => `http://${address}:${PORT}/?t=${secret.token}`;
+const httpsUrl = (address) => `https://${address}:${HTTPS_PORT}`;
+
+// ---------- HTTPS (necessário para instalar como app) ----------
+
+const certs = new LocalCerts(DATA_DIR);
+const currentCert = () => certs.serverCert(lanAddresses().map((a) => a.address), os.hostname());
 
 // ---------- autenticação ----------
 
@@ -186,10 +195,15 @@ ${first ? '' : '<p style="color:#f87171">Nenhuma rede encontrada. Conecte o note
 <div class="grid">${items.join('')}</div>
 <p>Sem câmera? Digite no navegador do celular <code>${first ? `http://${first.address}:${PORT}` : '...'}</code>
 e use a senha:</p><div class="pin">${secret.token}</div>
+<p><b>📲 Para instalar como app:</b> depois de abrir no celular, toque no aviso <i>"Instalar como app"</i>.
+Ele ensina a instalar o certificado da rede local (uma vez só) e abre a versão HTTPS
+<code>${first ? httpsUrl(first.address) : '...'}</code>.</p>
+<p style="font-size:12px">Impressão digital do certificado (SHA-256), para conferir no celular:<br>
+<code style="word-break:break-all">${certs.caFingerprint()}</code></p>
 </body></html>`;
 }
 
-const server = http.createServer(async (req, res) => {
+async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const ip = req.socket.remoteAddress;
 
@@ -197,6 +211,20 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/pair') {
       if (!isLocal(req)) return send(res, 403, 'Abra esta página no próprio notebook.', 'text/plain; charset=utf-8');
       return send(res, 200, await pairPage(), 'text/html; charset=utf-8');
+    }
+
+    // Rotas públicas (sem senha): não revelam nada nem executam nada.
+    if (url.pathname === '/health') return send(res, 200, { ok: true });
+    if (url.pathname === '/info.json') {
+      return send(res, 200, { httpPort: PORT, httpsPort: HTTPS_PORT, caFingerprint: certs.caFingerprint() });
+    }
+    if (url.pathname === '/deckboard-ca.crt') {
+      res.writeHead(200, {
+        'Content-Type': 'application/x-x509-ca-cert',
+        'Content-Disposition': 'attachment; filename="deckboard-ca.crt"',
+        'Cache-Control': 'no-store',
+      });
+      return res.end(certs.caDer());
     }
 
     if (!url.pathname.startsWith('/api/')) return serveStatic(res, url.pathname);
@@ -251,37 +279,64 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     return send(res, 400, { ok: false, error: err.message });
   }
-});
+}
 
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`\n❌ A porta ${PORT} já está em uso. O Deck Board já está aberto em outra janela?\n`);
-  } else {
-    console.error(err);
-  }
-  process.exit(1);
-});
+function onListenError(port) {
+  return (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`\n❌ A porta ${port} já está em uso. O Deck Board já está aberto em outra janela?\n`);
+    } else {
+      console.error(err);
+    }
+    process.exit(1);
+  };
+}
 
-server.listen(PORT, '0.0.0.0', async () => {
-  helper.start().catch((e) => console.error('⚠️  ', e.message));
-  const addrs = lanAddresses();
-  console.log('\n🎛️  Deck Board rodando!\n');
-  if (addrs.length) {
-    const url = urlFor(addrs[0].address);
-    try { console.log(await QRCode.toString(url, { type: 'terminal', small: true })); } catch {}
-    console.log('  Aponte a câmera do celular para o QR code acima (mesma rede Wi-Fi).');
-    console.log(`  Ou abra no celular: http://${addrs[0].address}:${PORT}  e use a senha: ${secret.token}`);
-    if (addrs.length > 1) console.log('  Outros endereços: ' + addrs.slice(1).map((a) => a.address).join(', '));
-  } else {
-    console.log('  ⚠️  Nenhuma rede encontrada. Conecte o notebook ao Wi-Fi.');
-  }
-  console.log(`\n  QR code grande no notebook: http://localhost:${PORT}/pair`);
-  console.log('  Para fechar: Ctrl+C\n');
+const server = http.createServer(handler);
+server.on('error', onListenError(PORT));
 
-  if (process.argv.includes('--open')) {
-    spawn('cmd.exe', ['/c', 'start', '', `http://localhost:${PORT}/pair`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+const tls = currentCert();
+const secureServer = https.createServer({ key: tls.key, cert: tls.cert }, handler);
+secureServer.on('error', onListenError(HTTPS_PORT));
+secureServer.on('tlsClientError', () => {}); // celular sem o certificado instalado: normal, ignora
+
+// Se o IP do notebook mudar (outra rede Wi-Fi), gera um certificado novo sem reiniciar.
+setInterval(() => {
+  try {
+    const next = currentCert();
+    if (next.changed) {
+      secureServer.setSecureContext({ key: next.key, cert: next.cert });
+      console.log('  🔐 Certificado HTTPS atualizado para o novo endereço de rede.');
+    }
+  } catch (err) {
+    console.error('  ⚠️  Não consegui atualizar o certificado HTTPS:', err.message);
   }
-});
+}, 60_000).unref();
+
+await Promise.all([
+  new Promise((r) => server.listen(PORT, '0.0.0.0', r)),
+  new Promise((r) => secureServer.listen(HTTPS_PORT, '0.0.0.0', r)),
+]);
+
+helper.start().catch((e) => console.error('⚠️  ', e.message));
+const addrs = lanAddresses();
+console.log('\n🎛️  Deck Board rodando!\n');
+if (addrs.length) {
+  const url = urlFor(addrs[0].address);
+  try { console.log(await QRCode.toString(url, { type: 'terminal', small: true })); } catch {}
+  console.log('  Aponte a câmera do celular para o QR code acima (mesma rede Wi-Fi).');
+  console.log(`  Ou abra no celular: http://${addrs[0].address}:${PORT}  e use a senha: ${secret.token}`);
+  if (isPrivateIPv4(addrs[0].address)) console.log(`  App instalável (HTTPS): ${httpsUrl(addrs[0].address)}`);
+  if (addrs.length > 1) console.log('  Outros endereços: ' + addrs.slice(1).map((a) => a.address).join(', '));
+} else {
+  console.log('  ⚠️  Nenhuma rede encontrada. Conecte o notebook ao Wi-Fi.');
+}
+console.log(`\n  QR code grande no notebook: http://localhost:${PORT}/pair`);
+console.log('  Para fechar: Ctrl+C\n');
+
+if (process.argv.includes('--open')) {
+  spawn('cmd.exe', ['/c', 'start', '', `http://localhost:${PORT}/pair`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+}
 
 function shutdown() {
   helper.stop();

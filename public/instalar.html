@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1117">
+  <title>Instalar o Deck Board como app</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .guide { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 20px) 18px 40px; line-height: 1.5; }
+    .guide h1 { font-size: 22px; margin: 8px 0 4px; }
+    .guide > p { color: var(--muted); margin-top: 0; }
+    .back { color: var(--muted); text-decoration: none; font-size: 14px; }
+    .os-tabs { display: flex; gap: 6px; margin: 18px 0 12px; }
+    .os-tabs .tab { cursor: pointer; }
+    ol { padding-left: 22px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+    ol li::marker { color: var(--accent); font-weight: 700; }
+    .card { background: var(--panel); border-radius: 16px; padding: 16px; margin: 14px 0; }
+    .card h2 { font-size: 16px; margin: 0 0 10px; }
+    .big { display: block; text-align: center; text-decoration: none; margin: 4px 0 0; }
+    .note { font-size: 13px; color: var(--muted); }
+    .fp { font-family: Consolas, ui-monospace, monospace; font-size: 11px; word-break: break-all; color: var(--muted); }
+    .result { margin: 10px 0 0; font-weight: 600; min-height: 1.5em; }
+    .result.ok { color: var(--ok); }
+    .result.bad { color: #f87171; }
+    b.path { color: var(--text); }
+  </style>
+</head>
+<body>
+  <main class="guide">
+    <a class="back" href="/">← Voltar ao deck</a>
+    <h1>📲 Instalar como app</h1>
+    <p>Para virar app de verdade (ícone, tela cheia, abre na hora), o celular precisa de uma conexão segura (HTTPS)
+      com o notebook. Isso exige instalar <b>uma vez</b> o certificado do Deck Board no celular.</p>
+
+    <div id="already" class="card" hidden>
+      <h2>✅ Você já está na versão segura</h2>
+      <p class="note" id="already-text"></p>
+      <a class="btn primary big" href="/">Abrir o deck</a>
+    </div>
+
+    <div class="card">
+      <h2>1. Baixe o certificado</h2>
+      <a class="btn primary big" href="/deckboard-ca.crt" download="deckboard-ca.crt">⬇️ Baixar certificado</a>
+    </div>
+
+    <div class="os-tabs">
+      <button class="tab" data-os="android">Android</button>
+      <button class="tab" data-os="ios">iPhone</button>
+    </div>
+
+    <div class="card" data-steps="android">
+      <h2>2. Instale no Android</h2>
+      <ol>
+        <li>Abra as <b class="path">Configurações</b> e pesquise por <b class="path">certificado</b>
+          (ou vá em <b class="path">Segurança e privacidade → Mais configurações de segurança → Criptografia e credenciais</b>).</li>
+        <li>Toque em <b class="path">Instalar um certificado → Certificado de CA</b> e depois em <b class="path">Instalar mesmo assim</b>.
+          <br><span class="note">Samsung: <b class="path">Segurança e privacidade → Outras configurações de segurança → Instalar do armazenamento → Certificado CA</b>.</span></li>
+        <li>Confirme com seu PIN ou digital e escolha o arquivo <b class="path">deckboard-ca.crt</b> (pasta Downloads).</li>
+        <li>Volte para esta página e toque em <b class="path">Testar e abrir</b> logo abaixo.</li>
+        <li>No deck, toque no botão <b class="path">⬇️</b> lá em cima (ou no menu ⋮ → <b class="path">Instalar app</b>).</li>
+      </ol>
+      <p class="note">O Android pode mostrar o aviso "a rede pode ser monitorada". É uma mensagem genérica que aparece para qualquer
+        certificado instalado pelo usuário. Veja abaixo por que este é seguro.</p>
+    </div>
+
+    <div class="card" data-steps="ios">
+      <h2>2. Instale no iPhone</h2>
+      <ol>
+        <li>Esta página precisa estar aberta no <b class="path">Safari</b>. Toque em <b class="path">Baixar certificado</b> e depois em <b class="path">Permitir</b>.</li>
+        <li>Abra <b class="path">Ajustes</b>, toque em <b class="path">Perfil Baixado</b> (no topo) → <b class="path">Instalar</b> e digite seu código.</li>
+        <li>Vá em <b class="path">Ajustes → Geral → Sobre → Ajustes de Confiança de Certificados</b> e ative
+          <b class="path">Deck Board - rede local</b>.</li>
+        <li>Volte para esta página e toque em <b class="path">Testar e abrir</b> logo abaixo.</li>
+        <li>No deck, toque em <b class="path">Compartilhar ⬆️ → Adicionar à Tela de Início</b>.</li>
+      </ol>
+      <p class="note">Atalho sem certificado: no iPhone, "Adicionar à Tela de Início" já funciona direto pelo endereço http.
+        Só não abre com o notebook desligado.</p>
+    </div>
+
+    <div class="card">
+      <h2>3. Teste</h2>
+      <button id="test" class="btn primary big" style="width:100%">Testar e abrir o app</button>
+      <p id="result" class="result"></p>
+    </div>
+
+    <div class="card">
+      <h2>🔒 É seguro?</h2>
+      <p class="note">O certificado foi criado no seu notebook e tem uma trava (<i>name constraints</i>): ele <b>só vale para
+        endereços da rede local</b> (192.168.x.x, 10.x.x.x, 172.16–31.x.x, nomes .local). O celular recusa esse certificado para
+        qualquer site da internet, então ele não serve para interceptar seu banco, e-mail etc.</p>
+      <p class="note">Para conferir que o certificado é o seu, compare a impressão digital SHA-256 com a da página
+        <b class="path">localhost:3210/pair</b> no notebook:</p>
+      <p class="fp" id="fp">…</p>
+      <p class="note">Para remover depois: Android, em <b class="path">Credenciais do usuário</b>; iPhone, em
+        <b class="path">Ajustes → Geral → VPN e Gerenciamento de Dispositivos</b>.</p>
+    </div>
+  </main>
+
+  <script type="module">
+    const $ = (s) => document.querySelector(s);
+    const isIOS = /iphone|ipad|ipod|macintosh/i.test(navigator.userAgent) && 'ontouchend' in document;
+
+    function pick(os) {
+      document.querySelectorAll('.os-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.os === os));
+      document.querySelectorAll('[data-steps]').forEach((c) => { c.hidden = c.dataset.steps !== os; });
+    }
+    document.querySelectorAll('.os-tabs .tab').forEach((t) => { t.onclick = () => pick(t.dataset.os); });
+    pick(isIOS ? 'ios' : 'android');
+
+    const info = await fetch('/info.json', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+    if (info) $('#fp').textContent = info.caFingerprint;
+
+    if (location.protocol === 'https:') {
+      $('#already').hidden = false;
+      $('#already-text').textContent = isIOS
+        ? 'Para instalar: no Safari, toque em Compartilhar ⬆️ → Adicionar à Tela de Início.'
+        : 'Para instalar: toque no botão ⬇️ no topo do deck, ou no menu ⋮ → Instalar app.';
+    }
+
+    const httpsBase = info ? `https://${location.hostname}:${info.httpsPort}` : null;
+
+    async function reachable() {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4000);
+      try {
+        await fetch(httpsBase + '/health', { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+        return true;
+      } catch { return false; } finally { clearTimeout(timer); }
+    }
+
+    $('#test').onclick = async () => {
+      const result = $('#result');
+      result.className = 'result';
+      result.textContent = 'Testando…';
+      if (!httpsBase) { result.className = 'result bad'; result.textContent = 'Não consegui falar com o notebook.'; return; }
+      if (await reachable()) {
+        result.className = 'result ok';
+        result.textContent = 'Certificado funcionando! Abrindo o app…';
+        const token = localStorage.getItem('deck-token') || '';
+        setTimeout(() => location.assign(`${httpsBase}/${token ? '?t=' + encodeURIComponent(token) : ''}`), 600);
+      } else {
+        result.className = 'result bad';
+        result.textContent = 'Ainda não funcionou. Confira se o certificado foi instalado' +
+          (isIOS ? ' e se a confiança foi ativada (passo 3).' : ' como "Certificado de CA".') +
+          ' Se o notebook mudou de rede, recarregue esta página.';
+      }
+    };
+  </script>
+</body>
+</html>
