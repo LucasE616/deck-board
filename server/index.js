@@ -119,7 +119,11 @@ function tokenOk(given) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+// Pedido feito no próprio notebook? Confere o endereço de origem E o nome no endereço (Host):
+// sem a segunda parte, um site malicioso poderia usar "DNS rebinding" para se passar por localhost.
+const isLocal = (req) =>
+  ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) &&
+  /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(String(req.headers.host || ''));
 
 // ---------- http ----------
 
@@ -231,6 +235,12 @@ async function handler(req, res) {
     if (url.pathname === '/pair') {
       if (!isLocal(req)) return send(res, 403, 'Abra esta página no próprio notebook.', 'text/plain; charset=utf-8');
       return send(res, 200, await pairPage(), 'text/html; charset=utf-8');
+    }
+
+    // No próprio notebook não precisa de QR code: o app pega a senha direto.
+    if (url.pathname === '/api/local-pair') {
+      if (!isLocal(req)) return send(res, 403, { error: 'Só no próprio notebook' });
+      return send(res, 200, { token: secret.token });
     }
 
     // Rotas públicas (sem senha): não revelam nada nem executam nada.

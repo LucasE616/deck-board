@@ -71,8 +71,31 @@ function showLogin(message = '') {
   $('#login-error').textContent = message;
 }
 
+const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
+/** No próprio notebook o servidor entrega a senha: entra sem QR code. */
+async function tryLocalPair() {
+  if (!isLocalhost) return false;
+  try {
+    const r = await fetch('/api/local-pair', { cache: 'no-store' });
+    if (!r.ok) return false;
+    const { token } = await r.json();
+    if (!token) return false;
+    state.token = token;
+    localStorage.setItem('deck-token', token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!$('#login-token').value.trim()) {
+    $('#login-error').textContent = 'Digite a senha de pareamento que aparece no notebook.';
+    $('#login-token').focus();
+    return;
+  }
   state.token = $('#login-token').value.trim().toLowerCase();
   localStorage.setItem('deck-token', state.token);
   await start();
@@ -679,8 +702,12 @@ if (params.get('t')) {
   history.replaceState(null, '', location.pathname);
 }
 
-if (state.token) {
-  start().then(() => { suggestInstall(); updateWakeLock(); });
-} else {
-  showLogin();
-}
+(async () => {
+  if (!state.token) await tryLocalPair();
+  if (!state.token) return showLogin();
+  await start();
+  // senha antiga (ex.: data/secret.json apagado) no notebook: pega a nova e tenta de novo
+  if ($('#app').hidden && (await tryLocalPair())) await start();
+  suggestInstall();
+  updateWakeLock();
+})();
